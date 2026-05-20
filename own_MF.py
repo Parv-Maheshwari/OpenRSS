@@ -47,7 +47,12 @@ args = parser.parse_args()
 if __name__ == '__main__':
     class_num = ["Background", "Car", "Person", "Bike", "Curve", "Car Stop", "Guardrail", "Color Cone", "Bump"]
     text_list = []
-    qz = "a pohot of "
+    # NOTE: the default value "a pohot of " contains a typo of "a photo of ", but it is the
+    # template that produced the paper's MFNet table (mAcc=30.73, mIoU=22.81 with SAM-H). Reading
+    # the template from $OPENRSS_CLIP_PROMPT here keeps that default for exact reproduction while
+    # making the prompt easy to A/B-test. Correcting the typo to "a photo of " on MFNet test
+    # drops mIoU by ~2.6 points (almost entirely from the `car` class), so this is non-cosmetic.
+    qz = os.environ.get("OPENRSS_CLIP_PROMPT", "a pohot of ")
     for i in class_num:
         text_list.append(qz + i)
     device_clip = "cpu"
