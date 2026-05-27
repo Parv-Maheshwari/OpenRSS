@@ -84,6 +84,40 @@ def get_palette_PST():
     return palette
 
 
+def get_palette_GOD():
+    # Generic 22-color palette table. Originally designed for GOD's contiguous-id ontology
+    # (colors chosen to roughly match the upstream GOD_Ontology.png swatches), but reused
+    # as-is by CART, BASEPROD, and BASEPROD_condensed via --data_name. Those datasets have
+    # DIFFERENT id->class meanings; see the *_CLASS_NAMES list in each dataset's util/ file
+    # for the per-dataset id->class mapping. The comments below describe the COLOR at each
+    # index, not any one dataset's class name.
+    palette = np.array([
+        [0,   0,   0],     # 0  black
+        [128, 64,  0],     # 1  brown
+        [0,   128, 0],     # 2  dark green
+        [0,   255, 0],     # 3  bright green
+        [0,   192, 192],   # 4  teal
+        [0,   128, 255],   # 5  azure
+        [0,   0,   255],   # 6  blue
+        [255, 255, 0],     # 7  yellow
+        [255, 0,   128],   # 8  hot pink
+        [64,  64,  64],    # 9  dark gray
+        [255, 0,   0],     # 10 red
+        [128, 0,   0],     # 11 maroon
+        [192, 128, 255],   # 12 lavender
+        [128, 0,   192],   # 13 purple
+        [255, 192, 203],   # 14 light pink
+        [192, 192, 192],   # 15 light gray
+        [64,  128, 255],   # 16 medium blue
+        [128, 255, 255],   # 17 pale cyan
+        [96,  64,  32],    # 18 dark brown
+        [128, 32,  192],   # 19 violet
+        [160, 32,  255],   # 20 electric purple
+        [128, 128, 128],   # 21 gray
+    ])
+    return palette
+
+
 def visualize(image_name, predictions, weight_name, data_name):
     palette = eval(data_name)()
     for (i, pred) in enumerate(predictions):

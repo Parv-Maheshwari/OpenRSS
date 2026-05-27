@@ -7,7 +7,8 @@ from torch.utils.data import DataLoader
 from util.MF_dataset import MF_dataset
 from util.util import compute_results, visualize
 from sklearn.metrics import confusion_matrix
-from model import FEANet
+# Upstream import broken: there is no `model/` package in OpenRSS, and FEANet is never used in this test path.
+# from model import FEANet
 from semseg.models import *
 from semseg.models import segori
 from segment_anything import sam_model_registry
@@ -25,8 +26,8 @@ parser.add_argument('--file_name', '-f', type=str, default='best.pth')
 parser.add_argument('--dataset_split', '-d', type=str, default='test')  # test, test_day, test_night
 parser.add_argument('--gpu', '-g', type=int, default=0)
 #############################################################################################
-parser.add_argument('--img_height', '-ih', type=int, default=480)
-parser.add_argument('--img_width', '-iw', type=int, default=640)
+parser.add_argument('--img_height', '-ih', type=int, default=None)
+parser.add_argument('--img_width', '-iw', type=int, default=None)
 parser.add_argument('--num_workers', '-j', type=int, default=0)
 parser.add_argument('--n_class', '-nc', type=int, default=9)
 parser.add_argument('--num_classes', '-ncs', type=int, default=8)
@@ -41,13 +42,24 @@ parser.add_argument('--ckpt', type=str, default='./sam_vit_h_4b8939.pth',  # sam
 parser.add_argument('--rank', type=int, default=4, help='Rank for LoRA adaptation')
 parser.add_argument('--img_size', type=int,
                     default=640, help='input patch size of network input')
+parser.add_argument('--mask_modality', type=str, default='none',
+                    choices=['none', 'rgb_only', 'thermal_only'],
+                    help='Modality ablation: zero RGB or thermal channels before forward pass.')
 args = parser.parse_args()
 #############################################################################################
 
 if __name__ == '__main__':
-    class_num = ["Background", "Car", "Person", "Bike", "Curve", "Car Stop", "Guardrail", "Color Cone", "Bump"]
+    # Unified ignore-class convention: "unknown" at idx 0 (was "Background" in the upstream
+    # OpenRSS scripts; the on-disk MFNet class for raw id 0 is labelled "unlabeled" — both names
+    # converge to "unknown" here for cross-dataset consistency).
+    class_num = ["unknown", "Car", "Person", "Bike", "Curve", "Car Stop", "Guardrail", "Color Cone", "Bump"]
     text_list = []
-    qz = "a pohot of "
+    # `"a pohot of "` looks like a typo but is the prompt template the OpenRSS LoRA was *trained*
+    # against (see train_KP.py:213, same string). Replacing it at eval time creates a train-test
+    # prompt-distribution mismatch and degrades performance. Kept verbatim as the default so the
+    # paper's MFNet table (mAcc=30.73, mIoU=22.81) reproduces. Use OPENRSS_CLIP_PROMPT="a photo of "
+    # to A/B the corrected prompt — that variant lands at 20.24 mIoU, not 22.81.
+    qz = os.environ.get("OPENRSS_CLIP_PROMPT", "a pohot of ")
     for i in class_num:
         text_list.append(qz + i)
     device_clip = "cpu"
@@ -106,7 +118,15 @@ if __name__ == '__main__':
 
     batch_size = 1  # do not change this parameter!
     test_dataset = MF_dataset(data_dir=args.data_dir, split=args.dataset_split, input_h=args.img_height,
-                              input_w=args.img_width)
+                              input_w=args.img_width, mask_modality=args.mask_modality)
+    # When img_height/img_width are None (the default — no resize), discover
+    # the actual shape from the dataset's first sample so the status print
+    # below doesn't crash on a `%d` of None.
+    if args.img_height is None or args.img_width is None:
+        _sample = test_dataset[0][0]  # (4, H, W) float tensor
+        eff_h, eff_w = int(_sample.shape[1]), int(_sample.shape[2])
+    else:
+        eff_h, eff_w = args.img_height, args.img_width
     test_loader = DataLoader(
         dataset=test_dataset,
         batch_size=batch_size,
@@ -119,7 +139,7 @@ if __name__ == '__main__':
 
     model.eval()
     with torch.no_grad():
-        for it, (images, labels, names, th) in enumerate(test_loader):
+        for it, (images, labels, names) in enumerate(test_loader):
             images = Variable(images).cuda(args.gpu)
             labels = Variable(labels).cuda(args.gpu)
             start_time = time.time()
@@ -137,8 +157,8 @@ if __name__ == '__main__':
             conf = confusion_matrix(y_true=label, y_pred=prediction, labels=[0, 1, 2, 3, 4, 5, 6, 7, 8])
             conf_total += conf
             # save demo images
-            if not os.path.exists('./result/' + 'Pred/' + args.weight_name + '/'):
-                os.mkdir('./result/' + 'Pred/' + args.weight_name + '/')
+            os.makedirs('./result/Pred/' + args.weight_name + '/', exist_ok=True)
+            os.makedirs('./result/Pred/tovs/' + args.data_name + '/', exist_ok=True)
             visualize(image_name=names, predictions=logits.argmax(1), weight_name='Pred_' + args.weight_name,
                       data_name=args.data_name)
             print("%s, %s, frame %d/%d, %s, time cost: %.2f ms, demo result saved."
@@ -155,21 +175,25 @@ if __name__ == '__main__':
         args.model_name, args.weight_name, batch_size, datetime.date.today(), torch.cuda.get_device_name(args.gpu)))
     print('\n* the tested dataset name: %s' % args.dataset_split)
     print('* the tested image count: %d' % len(test_loader))
-    print('* the tested image size: %d*%d' % (args.img_height, args.img_width))
+    print('* the tested image size: %d*%d' % (eff_h, eff_w))
     print('* the weight name: %s' % args.weight_name)
     print('* the file name: %s' % args.file_name)
     print(
-        "* recall per class: \n    unlabeled: %.6f, car: %.6f, person: %.6f, bike: %.6f, curve: %.6f, car_stop: %.6f, guardrail: %.6f, color_cone: %.6f, bump: %.6f" \
+        "* recall per class: \n    unknown: %.6f, car: %.6f, person: %.6f, bike: %.6f, curve: %.6f, car_stop: %.6f, guardrail: %.6f, color_cone: %.6f, bump: %.6f" \
         % (recall_per_class[0], recall_per_class[1], recall_per_class[2], recall_per_class[3], recall_per_class[4],
            recall_per_class[5], recall_per_class[6], recall_per_class[7], recall_per_class[8]))
     print(
-        "* iou per class: \n    unlabeled: %.6f, car: %.6f, person: %.6f, bike: %.6f, curve: %.6f, car_stop: %.6f, guardrail: %.6f, color_cone: %.6f, bump: %.6f" \
+        "* iou per class: \n    unknown: %.6f, car: %.6f, person: %.6f, bike: %.6f, curve: %.6f, car_stop: %.6f, guardrail: %.6f, color_cone: %.6f, bump: %.6f" \
         % (iou_per_class[0], iou_per_class[1], iou_per_class[2], iou_per_class[3], iou_per_class[4], iou_per_class[5],
            iou_per_class[6], iou_per_class[7], iou_per_class[8]))
     print("\n* average values (np.mean(x)): \n recall: %.6f, iou: %.6f" \
           % (recall_per_class.mean(), iou_per_class.mean()))
     print("* average values (np.mean(np.nan_to_num(x))): \n recall: %.6f, iou: %.6f" \
           % (np.mean(np.nan_to_num(recall_per_class)), np.mean(np.nan_to_num(iou_per_class))))
+    # mIoU excluding unknown (fg-only) — same shape as the other own_*.py scripts.
+    fg_iou = iou_per_class[1:]
+    print("* mIoU excluding unknown (fg-only, n=%d): %.6f" % (len(fg_iou),
+          np.mean(np.nan_to_num(fg_iou))))
     print(
         '\n* the average time cost per frame (with batch size %d): %.2f ms, namely, the inference speed is %.2f fps' % (
             batch_size, ave_time_cost * 1000 / (len(test_loader) - 5),

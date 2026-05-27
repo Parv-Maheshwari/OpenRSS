@@ -199,6 +199,17 @@ class Sam(nn.Module):
     def preprocess(self, x: torch.Tensor) -> torch.Tensor:
         """Normalize pixel values and pad to a square input."""
         # Normalize colors
+        #
+        # ❗ DO NOT UNCOMMENT THIS LINE without retraining the LoRA. The OpenRSS
+        # LoRA checkpoint shipped in test/best.pth was trained against SAM with
+        # this normalization disabled — i.e. SAM sees raw float[0,1] (R, G, B, T)
+        # pixels with NO ImageNet mean/std subtraction. Re-enabling normalization
+        # at inference would create a train-test pixel-distribution mismatch and
+        # drop MFNet mIoU by several points (the paper's 22.81 only reproduces
+        # with this line commented out). The original SAM weights expect
+        # normalized input, so this only "works" because the LoRA learned to
+        # absorb the missing normalization step. See docs/FORK_NOTES.md
+        # "Unnormalized SAM input is intentional" for the full rationale.
         #x = (x - self.pixel_mean) / self.pixel_std
 
         # Pad

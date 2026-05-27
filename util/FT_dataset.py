@@ -7,7 +7,10 @@ from PIL import Image
 
 class FT_dataset(Dataset):
 
-    def __init__(self, data_dir, split, input_h=216, input_w=640, transform=[]):
+    def __init__(self, data_dir, split, input_h=None, input_w=None, transform=[]):
+        # input_h/input_w default to None — when unset the RGB and thermal PNGs
+        # (and the .npy label) are loaded at their native shape with no resize.
+        # Pass explicit (input_h, input_w) to score on a custom grid.
         super(FT_dataset, self).__init__()
 
         assert split in ['train', 'val', 'test', 'test_day', 'test_night', 'val_test', 'most_wanted'], \
@@ -47,10 +50,12 @@ class FT_dataset(Dataset):
         label = self.read_image_label(name, 'label')
         for func in self.transform:
             image, label = func(image, label)
-        image = np.asarray(PIL.Image.fromarray(image).resize((self.input_w, self.input_h)), dtype=np.float32).transpose(
-            (2, 0, 1)) / 255
-        label = np.asarray(PIL.Image.fromarray(label).resize((self.input_w, self.input_h), resample=PIL.Image.NEAREST),
-                           dtype=np.int64)
+        if self.input_h is not None and self.input_w is not None:
+            image = np.asarray(PIL.Image.fromarray(image).resize((self.input_w, self.input_h)))
+            label = np.asarray(PIL.Image.fromarray(label).resize((self.input_w, self.input_h),
+                                                                  resample=PIL.Image.NEAREST))
+        image = image.astype(np.float32).transpose((2, 0, 1)) / 255
+        label = label.astype(np.int64)
         return torch.tensor(image), torch.tensor(label), name
 
     def __len__(self):

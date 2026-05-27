@@ -3,7 +3,7 @@ import os
 import urllib
 import warnings
 from typing import Any, Union, List
-from pkg_resources import packaging
+import packaging.version  # OpenRSS shipped `from pkg_resources import packaging`, which broke in setuptools >=70.
 
 import torch
 from PIL import Image

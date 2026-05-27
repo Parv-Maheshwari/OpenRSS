@@ -28,8 +28,8 @@ parser.add_argument('--file_name', '-f', type=str, default='best.pth')
 parser.add_argument('--dataset_split', '-d', type=str, default='test')  # test, test_day, test_night
 parser.add_argument('--gpu', '-g', type=int, default=0)
 #############################################################################################
-parser.add_argument('--img_height', '-ih', type=int, default=536)
-parser.add_argument('--img_width', '-iw', type=int, default=640)
+parser.add_argument('--img_height', '-ih', type=int, default=None)
+parser.add_argument('--img_width', '-iw', type=int, default=None)
 parser.add_argument('--num_workers', '-j', type=int, default=0)
 parser.add_argument('--n_class', '-nc', type=int, default=10)
 parser.add_argument('--num_classes', '-ncs', type=int, default=8)
@@ -111,6 +111,14 @@ if __name__ == '__main__':
     batch_size = 1  # do not change this parameter!
     test_dataset = MCubeS_dataset(data_dir=args.data_dir, split=args.dataset_split, input_h=args.img_height,
                               input_w=args.img_width)
+    # When img_height/img_width are None (the default — no resize), discover
+    # the actual shape from the dataset's first sample so the status print
+    # below doesn't crash on a `%d` of None.
+    if args.img_height is None or args.img_width is None:
+        _sample = test_dataset[0][0]  # (4, H, W) float tensor
+        eff_h, eff_w = int(_sample.shape[1]), int(_sample.shape[2])
+    else:
+        eff_h, eff_w = args.img_height, args.img_width
     test_loader = DataLoader(
         dataset=test_dataset,
         batch_size=batch_size,
@@ -160,7 +168,7 @@ if __name__ == '__main__':
         args.model_name, args.weight_name, batch_size, datetime.date.today(), torch.cuda.get_device_name(args.gpu)))
     print('\n* the tested dataset name: %s' % args.dataset_split)
     print('* the tested image count: %d' % len(test_loader))
-    print('* the tested image size: %d*%d' % (args.img_height, args.img_width))
+    print('* the tested image size: %d*%d' % (eff_h, eff_w))
     print('* the weight name: %s' % args.weight_name)
     print('* the file name: %s' % args.file_name)
     print(

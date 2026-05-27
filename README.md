@@ -1,6 +1,16 @@
-# Open-Vocabulary RGB-Thermal Semantic Segmentation  
+# Open-Vocabulary RGB-Thermal Semantic Segmentation
 
-
+> **Fork notes (Parv-Maheshwari/OpenRSS):** this fork reproduces the paper's MFNet numbers exactly
+> (mIoU **22.806** vs paper **22.81**, mAcc **30.727** vs paper **30.73** on the `test` split,
+> SAM-H) — but only when the upstream CLIP-prompt typo `"a pohot of "` is preserved verbatim;
+> correcting it to `"a photo of "` drops mIoU to **20.24** (−2.6). It also adds open-vocabulary
+> evaluations on the Great Outdoors Dataset (GOD), CART (Caltech Aerial RGB-Thermal), and
+> BASEPROD (Bardenas planetary-rover terrain). See [`docs/EVAL_RESULTS.md`](docs/EVAL_RESULTS.md)
+> for the full scoreboard, per-class breakdowns, GOD confusion-matrix analysis, and
+> reproduction recipe; see [`docs/FORK_NOTES.md`](docs/FORK_NOTES.md) for setup, the
+> upstream-code fixes required to run, and the GOD adapter.
+>
+> All non-MFNet scoreboard rows are now at **per-dataset native resolution** (GOD 1080×1440 pylon / 512×640 LWIR, CART/Handheld 600×960, BASEPROD 720×1280) with a SAM auto-prompt point grid scaled to the actual input shape and the GOD per-modality label-camera fix applied. MFNet was already 480×640 native. See [`docs/EVAL_RESULTS.md`](docs/EVAL_RESULTS.md) for the full scoreboard.
 
 This is the official repository for the ***OpenRSS*** (ECCV 2024).
 
