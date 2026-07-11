@@ -85,7 +85,7 @@ def get_palette_PST():
 
 
 def get_palette_GOD():
-    # Generic 22-color palette table. Originally designed for GOD's contiguous-id ontology
+    # Generic 23-color palette table. Originally designed for GOD's contiguous-id ontology
     # (colors chosen to roughly match the upstream GOD_Ontology.png swatches), but reused
     # as-is by CART, BASEPROD, and BASEPROD_condensed via --data_name. Those datasets have
     # DIFFERENT id->class meanings; see the *_CLASS_NAMES list in each dataset's util/ file
@@ -114,6 +114,7 @@ def get_palette_GOD():
         [128, 32,  192],   # 19 violet
         [160, 32,  255],   # 20 electric purple
         [128, 128, 128],   # 21 gray
+        [240, 240, 240],   # 22 near-white (GOD snow)
     ])
     return palette
 

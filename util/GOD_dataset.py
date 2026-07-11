@@ -44,7 +44,7 @@ from .openrss_rgbt_dataset import OpenRSSRGBTDataset
 GOD_RAW_TO_CONTIGUOUS = {
     0: 0, 1: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9,
     12: 10, 15: 11, 17: 12, 18: 13, 19: 14, 23: 15, 27: 16, 31: 17,
-    33: 18, 34: 19, 35: 20, 36: 21,
+    33: 18, 34: 19, 35: 20, 36: 21, 37: 22,  # 37=snow (added 2026-07-07)
 }
 # Contiguous id -> class name. Colors come from util.util.get_palette_GOD()
 # (shared palette; id-aligned for GOD, see that function for color names).
@@ -71,8 +71,9 @@ GOD_CLASS_NAMES = [
     "rubble",    # 19
     "mulch",     # 20
     "gravel",    # 21
+    "snow",      # 22
 ]
-GOD_NUM_CLASSES = len(GOD_CLASS_NAMES)  # 22 including unknown (was 'void' upstream; unified)
+GOD_NUM_CLASSES = len(GOD_CLASS_NAMES)  # 23 including unknown (was 'void' upstream; unified)
 
 
 def _build_remap_lut() -> np.ndarray:
