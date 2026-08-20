@@ -134,10 +134,12 @@ class MaskDecoder(nn.Module):
         output_tokens = output_tokens.unsqueeze(0).expand(sparse_prompt_embeddings.size(0), -1, -1)
         tokens = torch.cat((output_tokens, sparse_prompt_embeddings), dim=1)
 
-        # Expand per-image data in batch direction to be per-mask
-        src = torch.repeat_interleave(image_embeddings, tokens.shape[0], dim=0)
+        # Expand per-image data in batch direction to be per-mask. int(...) forces a concrete repeat count
+        # so ONNX-export tracing doesn't capture tokens.shape[0] as a symbolic tensor (which lowers
+        # repeat_interleave to a CPU index -> device mismatch); eager behaviour is identical (batch==1).
+        src = torch.repeat_interleave(image_embeddings, int(tokens.shape[0]), dim=0)
         src = src + dense_prompt_embeddings
-        pos_src = torch.repeat_interleave(image_pe, tokens.shape[0], dim=0)
+        pos_src = torch.repeat_interleave(image_pe, int(tokens.shape[0]), dim=0)
         b, c, h, w = src.shape
         # Run the transformer
         hs, src = self.transformer(src, pos_src, tokens)
